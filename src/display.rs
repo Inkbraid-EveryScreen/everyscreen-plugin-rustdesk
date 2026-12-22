@@ -1,12 +1,12 @@
-//! The remote picture and its way into Casement's surfaces.
+//! The remote picture and its way into EveryScreen's surfaces.
 //!
 //! Sessions draw into a private BGRX back buffer and mark what changed. The
 //! display copies the changed rectangles into the current surface and sends
 //! `frame` whenever no frame is in flight, so decoding never waits for
-//! Casement and Casement always gets the latest picture.
+//! EveryScreen and EveryScreen always gets the latest picture.
 
 use crate::host::Output;
-use crate::protocol::{FromCasement, ToCasement};
+use crate::protocol::{FromEveryScreen, ToEveryScreen};
 use crate::surface::Surface;
 use std::sync::Arc;
 
@@ -46,7 +46,7 @@ impl Display {
         (self.width, self.height)
     }
 
-    /// Sets the remote display's size, asking Casement for a matching surface
+    /// Sets the remote display's size, asking EveryScreen for a matching surface
     /// when it changes. The back buffer is cleared to black.
     pub fn set_size(&mut self, width: u32, height: u32) {
         if (width, height) == (self.width, self.height) {
@@ -58,7 +58,8 @@ impl Display {
         self.full = true;
         self.rects.clear();
         self.requested = true;
-        self.out.send(&ToCasement::SurfaceRequest { width, height });
+        self.out
+            .send(&ToEveryScreen::SurfaceRequest { width, height });
     }
 
     /// The back buffer, `width * 4` bytes per row, and its stride.
@@ -110,9 +111,9 @@ impl Display {
     }
 
     /// Handles `surface` and `frame_ack`; other messages are ignored.
-    pub fn handle(&mut self, msg: &FromCasement) {
+    pub fn handle(&mut self, msg: &FromEveryScreen) {
         match *msg {
-            FromCasement::Surface {
+            FromEveryScreen::Surface {
                 id,
                 handle,
                 width,
@@ -141,7 +142,7 @@ impl Display {
                     Err(e) => log::error!("can't map surface {id}: {e}"),
                 }
             }
-            FromCasement::FrameAck { surface }
+            FromEveryScreen::FrameAck { surface }
                 if self.surface.as_ref().is_some_and(|s| s.id == surface) =>
             {
                 self.in_flight = false;
@@ -191,7 +192,7 @@ impl Display {
             return;
         }
         self.in_flight = true;
-        self.out.send(&ToCasement::Frame {
+        self.out.send(&ToEveryScreen::Frame {
             surface: surface.id,
             rects: if full { Vec::new() } else { sent },
         });

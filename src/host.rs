@@ -1,8 +1,8 @@
-//! The plugin's side of the connection to Casement: the protocol stream on
+//! The plugin's side of the connection to EveryScreen: the protocol stream on
 //! stdout and the display that feeds surfaces.
 
 use crate::display::Display;
-use crate::protocol::{write_message, State, ToCasement};
+use crate::protocol::{write_message, State, ToEveryScreen};
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
@@ -19,26 +19,26 @@ impl Output {
         }
     }
 
-    /// Sends one message. If Casement has gone away there is nobody left to
+    /// Sends one message. If EveryScreen has gone away there is nobody left to
     /// talk to, so a broken pipe ends the process.
-    pub fn send(&self, msg: &ToCasement) {
+    pub fn send(&self, msg: &ToEveryScreen) {
         let result = {
             let mut out = self.out.lock().unwrap_or_else(|e| e.into_inner());
             write_message(&mut *out, msg)
         };
         if let Err(e) = result {
-            log::error!("can't write to Casement: {e}");
+            log::error!("can't write to EveryScreen: {e}");
             std::process::exit(3);
         }
     }
 
-    pub fn try_send(&self, msg: &ToCasement) -> io::Result<()> {
+    pub fn try_send(&self, msg: &ToEveryScreen) -> io::Result<()> {
         let mut out = self.out.lock().unwrap_or_else(|e| e.into_inner());
         write_message(&mut *out, msg)
     }
 }
 
-/// Everything a session needs to talk to Casement.
+/// Everything a session needs to talk to EveryScreen.
 pub struct Host {
     pub out: Arc<Output>,
     pub display: Mutex<Display>,
@@ -53,7 +53,7 @@ impl Host {
         })
     }
 
-    pub fn send(&self, msg: &ToCasement) {
+    pub fn send(&self, msg: &ToEveryScreen) {
         self.out.send(msg)
     }
 
@@ -68,7 +68,7 @@ impl Host {
             State::Failed => log::error!("failed: {text}"),
             _ => log::info!("{state:?} {text}"),
         }
-        let _ = self.out.try_send(&ToCasement::state(state, text));
+        let _ = self.out.try_send(&ToEveryScreen::state(state, text));
         std::process::exit(if state == State::Failed { 1 } else { 0 })
     }
 }

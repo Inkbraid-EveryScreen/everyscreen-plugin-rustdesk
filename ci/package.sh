@@ -3,7 +3,7 @@
 #
 #   ci/package.sh <exe dir> <vcpkg triplet dir> <output dir>
 #
-# <output dir>/rustdesk/ gets the exe, the files Casement reads and the
+# <output dir>/rustdesk/ gets the exe, the files EveryScreen reads and the
 # licences of the code built into the exe: those of the libraries vcpkg
 # built (the triplet dir, for example vcpkg/installed/x64-windows-static,
 # has them), in licenses/rust-crates.txt those of the crates, written by
@@ -24,7 +24,7 @@ dest="$out/rustdesk"
 
 rm -rf "$dest"
 mkdir -p "$dest/licenses"
-cp "$exe/casement-rustdesk.exe" "$dest/"
+cp "$exe/everyscreen-rustdesk.exe" "$dest/"
 for f in plugin.json icon.png LICENSE README.md CHANGELOG.md; do cp "$root/$f" "$dest/"; done
 
 # Each library vcpkg built, including the ones those need, installs its

@@ -1,4 +1,4 @@
-//! Casement plugin protocol, version 1 (see `docs/plugin-protocol.md`).
+//! EveryScreen plugin protocol, version 1 (see `docs/plugin-protocol.md`).
 //!
 //! Each message is a 4-byte little-endian length followed by that many bytes of
 //! UTF-8 JSON: one object with a `type` member. Unknown types and members are
@@ -75,10 +75,10 @@ pub fn write_message<W: Write, T: Serialize>(w: &mut W, msg: &T) -> io::Result<(
     write_frame(w, &body)
 }
 
-/// Messages Casement sends to the plugin.
+/// Messages EveryScreen sends to the plugin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum FromCasement {
+pub enum FromEveryScreen {
     Hello {
         protocol: u32,
         #[serde(default)]
@@ -141,10 +141,10 @@ pub enum State {
     Closed,
 }
 
-/// Messages the plugin sends to Casement.
+/// Messages the plugin sends to EveryScreen.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum ToCasement {
+pub enum ToEveryScreen {
     Hello {
         protocol: u32,
         name: String,
@@ -216,9 +216,9 @@ impl Cursor {
     }
 }
 
-impl ToCasement {
+impl ToEveryScreen {
     pub fn hello() -> Self {
-        ToCasement::Hello {
+        ToEveryScreen::Hello {
             protocol: PROTOCOL_VERSION,
             name: "RustDesk".into(),
             version: env!("CARGO_PKG_VERSION").into(),
@@ -227,7 +227,7 @@ impl ToCasement {
     }
 
     pub fn state(state: State, text: impl Into<String>) -> Self {
-        ToCasement::State {
+        ToEveryScreen::State {
             state,
             text: text.into(),
         }
@@ -239,19 +239,19 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn decode(v: serde_json::Value) -> FromCasement {
+    fn decode(v: serde_json::Value) -> FromEveryScreen {
         serde_json::from_value(v).unwrap()
     }
 
     #[test]
     fn framing_round_trip() {
         let mut buf = Vec::new();
-        write_message(&mut buf, &ToCasement::hello()).unwrap();
+        write_message(&mut buf, &ToEveryScreen::hello()).unwrap();
         let len = u32::from_le_bytes(buf[..4].try_into().unwrap()) as usize;
         assert_eq!(len, buf.len() - 4);
         let mut r = &buf[..];
-        let back: ToCasement = read_message(&mut r).unwrap().unwrap();
-        assert_eq!(back, ToCasement::hello());
+        let back: ToEveryScreen = read_message(&mut r).unwrap().unwrap();
+        assert_eq!(back, ToEveryScreen::hello());
         assert!(read_frame(&mut r).unwrap().is_none());
     }
 
@@ -268,7 +268,7 @@ mod tests {
 
     #[test]
     fn hello_matches_spec() {
-        let v = serde_json::to_value(ToCasement::hello()).unwrap();
+        let v = serde_json::to_value(ToEveryScreen::hello()).unwrap();
         assert_eq!(
             v,
             json!({"type": "hello", "protocol": 1, "name": "RustDesk",
@@ -277,17 +277,17 @@ mod tests {
     }
 
     #[test]
-    fn decodes_casement_messages() {
+    fn decodes_everyscreen_messages() {
         assert_eq!(
-            decode(json!({"type": "hello", "protocol": 1, "app": "Casement 0.7.1"})),
-            FromCasement::Hello {
+            decode(json!({"type": "hello", "protocol": 1, "app": "EveryScreen 0.7.1"})),
+            FromEveryScreen::Hello {
                 protocol: 1,
-                app: "Casement 0.7.1".into()
+                app: "EveryScreen 0.7.1".into()
             }
         );
         assert_eq!(
             decode(json!({"type": "connect", "address": "rustdesk://test", "password": "x"})),
-            FromCasement::Connect {
+            FromEveryScreen::Connect {
                 address: "rustdesk://test".into(),
                 username: String::new(),
                 password: "x".into(),
@@ -299,7 +299,7 @@ mod tests {
                 json!({"type": "surface", "id": 3, "handle": 1234, "width": 1920,
                           "height": 1080, "stride": 7680, "size": 8294400})
             ),
-            FromCasement::Surface {
+            FromEveryScreen::Surface {
                 id: 3,
                 handle: 1234,
                 width: 1920,
@@ -310,14 +310,14 @@ mod tests {
         );
         assert_eq!(
             decode(json!({"type": "key", "scancode": 0x11D, "down": true})),
-            FromCasement::Key {
+            FromEveryScreen::Key {
                 scancode: 0x11D,
                 down: true
             }
         );
         assert_eq!(
             decode(json!({"type": "disconnect"})),
-            FromCasement::Disconnect
+            FromEveryScreen::Disconnect
         );
     }
 
@@ -325,49 +325,55 @@ mod tests {
     fn unknown_types_and_members_are_ignored() {
         assert_eq!(
             decode(json!({"type": "something_new", "x": 1})),
-            FromCasement::Unknown
+            FromEveryScreen::Unknown
         );
         assert_eq!(
             decode(json!({"type": "wheel", "delta": -2, "horizontal": false})),
-            FromCasement::Wheel { delta: -2 }
+            FromEveryScreen::Wheel { delta: -2 }
         );
     }
 
     #[test]
     fn outgoing_shapes_match_spec() {
-        let v = |m: ToCasement| serde_json::to_value(m).unwrap();
+        let v = |m: ToEveryScreen| serde_json::to_value(m).unwrap();
         assert_eq!(
-            v(ToCasement::state(State::AuthFailed, "")),
+            v(ToEveryScreen::state(State::AuthFailed, "")),
             json!({"type": "state", "state": "auth_failed"})
         );
         assert_eq!(
-            v(ToCasement::state(State::Failed, "No route")),
+            v(ToEveryScreen::state(State::Failed, "No route")),
             json!({"type": "state", "state": "failed", "text": "No route"})
         );
         assert_eq!(
-            v(ToCasement::SurfaceRequest {
+            v(ToEveryScreen::SurfaceRequest {
                 width: 1920,
                 height: 1080
             }),
             json!({"type": "surface_request", "width": 1920, "height": 1080})
         );
         assert_eq!(
-            v(ToCasement::Frame {
+            v(ToEveryScreen::Frame {
                 surface: 3,
                 rects: vec![[1, 2, 3, 4]]
             }),
             json!({"type": "frame", "surface": 3, "rects": [[1, 2, 3, 4]]})
         );
         assert_eq!(
-            v(ToCasement::Cursor(Cursor::default_arrow())),
+            v(ToEveryScreen::Cursor(Cursor::default_arrow())),
             json!({"type": "cursor", "default": true})
         );
         assert_eq!(
-            v(ToCasement::Cursor(Cursor::image(1, 1, 0, 0, &[1, 2, 3, 4]))),
+            v(ToEveryScreen::Cursor(Cursor::image(
+                1,
+                1,
+                0,
+                0,
+                &[1, 2, 3, 4]
+            ))),
             json!({"type": "cursor", "width": 1, "height": 1, "hot_x": 0, "hot_y": 0, "rgba": "AQIDBA=="})
         );
         assert_eq!(
-            v(ToCasement::CursorPos {
+            v(ToEveryScreen::CursorPos {
                 x: 100,
                 y: 200,
                 visible: true

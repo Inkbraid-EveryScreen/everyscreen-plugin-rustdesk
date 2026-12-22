@@ -1,7 +1,7 @@
-//! Drives the plugin the way Casement does, for trying addresses by hand:
+//! Drives the plugin the way EveryScreen does, for trying addresses by hand:
 //!
 //! ```text
-//! cargo run --example casement-sim -- <address> [--password P] [--seconds S]
+//! cargo run --example everyscreen-sim -- <address> [--password P] [--seconds S]
 //!     [--out DIR] [--clipboard TEXT] [--click X,Y] [--type SCANCODES]
 //! ```
 //!
@@ -9,8 +9,8 @@
 //! other messages, and writes the last picture to `DIR/last-frame.ppm`.
 //! `--type` sends key presses, e.g. `--type 0x1E,0x30` for "ab".
 
-use casement_rustdesk::protocol::{FromCasement, ToCasement};
-use casement_rustdesk::sim::{Casement, HostSurface};
+use everyscreen_rustdesk::protocol::{FromEveryScreen, ToEveryScreen};
+use everyscreen_rustdesk::sim::{EveryScreen, HostSurface};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -46,22 +46,25 @@ fn main() {
             _ => address = Some(a),
         }
     }
-    let address = address.expect("usage: casement-sim <address> [options]");
+    let address = address.expect("usage: everyscreen-sim <address> [options]");
 
-    let exe = std::env::var_os("CASEMENT_PLUGIN_EXE")
+    let exe = std::env::var_os("EVERYSCREEN_PLUGIN_EXE")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
             let me = std::env::current_exe().expect("current exe");
             let dir = me.parent().and_then(|d| d.parent()).expect("target dir");
-            dir.join(format!("casement-rustdesk{}", std::env::consts::EXE_SUFFIX))
+            dir.join(format!(
+                "everyscreen-rustdesk{}",
+                std::env::consts::EXE_SUFFIX
+            ))
         });
-    let mut c = Casement::spawn(&exe, true).expect("start the plugin");
-    c.send(&FromCasement::Hello {
+    let mut c = EveryScreen::spawn(&exe, true).expect("start the plugin");
+    c.send(&FromEveryScreen::Hello {
         protocol: 1,
-        app: "casement-sim".into(),
+        app: "everyscreen-sim".into(),
     })
     .unwrap();
-    c.send(&FromCasement::Connect {
+    c.send(&FromEveryScreen::Connect {
         address,
         username: String::new(),
         password,
@@ -83,44 +86,44 @@ fn main() {
             continue;
         };
         match m {
-            ToCasement::SurfaceRequest { width, height } => {
+            ToEveryScreen::SurfaceRequest { width, height } => {
                 eprintln!("sim: surface_request {width}x{height}");
                 let (s, msg) = c.create_surface(next_id, width, height, 0).unwrap();
                 surface = Some((s, next_id, width, height));
                 next_id += 1;
                 c.send(&msg).unwrap();
             }
-            ToCasement::Frame { surface: id, rects } => {
+            ToEveryScreen::Frame { surface: id, rects } => {
                 frames += 1;
                 if frames <= 3 || frames.is_multiple_of(100) {
                     eprintln!("sim: frame {frames} on surface {id}, {} rects", rects.len());
                 }
-                c.send(&FromCasement::FrameAck { surface: id }).unwrap();
+                c.send(&FromEveryScreen::FrameAck { surface: id }).unwrap();
                 if !input_sent {
                     input_sent = true;
                     if let Some((x, y)) = click {
                         for buttons in [0, 1, 0] {
-                            c.send(&FromCasement::Pointer { x, y, buttons }).unwrap();
+                            c.send(&FromEveryScreen::Pointer { x, y, buttons }).unwrap();
                         }
                     }
                     for &k in &keys {
-                        c.send(&FromCasement::Key {
+                        c.send(&FromEveryScreen::Key {
                             scancode: k,
                             down: true,
                         })
                         .unwrap();
-                        c.send(&FromCasement::Key {
+                        c.send(&FromEveryScreen::Key {
                             scancode: k,
                             down: false,
                         })
                         .unwrap();
                     }
                     if let Some(text) = clipboard.take() {
-                        c.send(&FromCasement::Clipboard { text }).unwrap();
+                        c.send(&FromEveryScreen::Clipboard { text }).unwrap();
                     }
                 }
             }
-            ToCasement::Cursor(cur) => eprintln!(
+            ToEveryScreen::Cursor(cur) => eprintln!(
                 "sim: cursor default={} {:?}x{:?} hot {:?},{:?}",
                 cur.default, cur.width, cur.height, cur.hot_x, cur.hot_y
             ),
@@ -136,7 +139,7 @@ fn main() {
         write_ppm(&path, s, *w, *h).expect("write ppm");
         eprintln!("sim: wrote {}", path.display());
     }
-    let _ = c.send(&FromCasement::Disconnect);
+    let _ = c.send(&FromEveryScreen::Disconnect);
     c.close_stdin();
     match c.wait(Duration::from_secs(2)) {
         Some(s) => eprintln!("sim: plugin exited with {s}"),

@@ -2,7 +2,7 @@
 //!
 //! The protocol stream is taken over as a private handle, and the process's
 //! standard output is pointed at stderr, so a stray `println!` (ours or a
-//! library's) ends up in Casement's log instead of corrupting the stream.
+//! library's) ends up in EveryScreen's log instead of corrupting the stream.
 
 use std::fs::File;
 use std::io::{self, Write};
@@ -67,11 +67,11 @@ fn take() -> io::Result<File> {
     ))
 }
 
-/// Sets up logging to stderr. `CASEMENT_RUSTDESK_LOG` takes an env_logger
+/// Sets up logging to stderr. `EVERYSCREEN_RUSTDESK_LOG` takes an env_logger
 /// filter (default `info`).
 pub fn init_logging() {
     use std::io::Write as _;
-    let env = env_logger::Env::new().filter_or("CASEMENT_RUSTDESK_LOG", "info");
+    let env = env_logger::Env::new().filter_or("EVERYSCREEN_RUSTDESK_LOG", "info");
     env_logger::Builder::from_env(env)
         .target(env_logger::Target::Stderr)
         .format(|buf, r| writeln!(buf, "{} {}: {}", r.level(), r.target(), r.args()))

@@ -1,15 +1,15 @@
 //! Shared-memory surfaces.
 //!
-//! On Windows a surface is a file mapping Casement created and duplicated into
+//! On Windows a surface is a file mapping EveryScreen created and duplicated into
 //! this process; `handle` is already valid here and is mapped with
 //! `MapViewOfFile`. Elsewhere there are no such handles, so for tests the
 //! harness creates a plain file `surface-<handle>` in the directory named by
-//! `CASEMENT_SURFACE_DIR` and the plugin maps that instead.
+//! `EVERYSCREEN_SURFACE_DIR` and the plugin maps that instead.
 
 use std::io;
 
 /// Environment variable naming the directory of emulated surfaces (not Windows).
-pub const SURFACE_DIR_ENV: &str = "CASEMENT_SURFACE_DIR";
+pub const SURFACE_DIR_ENV: &str = "EVERYSCREEN_SURFACE_DIR";
 
 /// A mapped surface: 32-bit BGRX, top row first, `stride` bytes per row.
 pub struct Surface {
@@ -21,7 +21,7 @@ pub struct Surface {
 }
 
 impl Surface {
-    /// Maps the surface Casement described in a `surface` message.
+    /// Maps the surface EveryScreen described in a `surface` message.
     pub fn open(
         id: u32,
         handle: u64,
@@ -70,7 +70,7 @@ impl Mapping {
         use windows_sys::Win32::Foundation::CloseHandle;
         use windows_sys::Win32::System::Memory::{MapViewOfFile, FILE_MAP_ALL_ACCESS};
         let handle = handle as usize as windows_sys::Win32::Foundation::HANDLE;
-        // SAFETY: Casement duplicated `handle` into this process for us; a bad
+        // SAFETY: EveryScreen duplicated `handle` into this process for us; a bad
         // value makes MapViewOfFile fail rather than touch anything else.
         let view = unsafe { MapViewOfFile(handle, FILE_MAP_ALL_ACCESS, 0, 0, len) };
         if view.Value.is_null() {

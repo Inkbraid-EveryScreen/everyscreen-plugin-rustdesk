@@ -1,5 +1,5 @@
 //! One session with a peer: login, then pictures, sound, cursor and
-//! clipboard from the peer and input, mute and clipboard from Casement.
+//! clipboard from the peer and input, mute and clipboard from EveryScreen.
 //!
 //! The message handling follows `Remote::io_loop` and `handle_msg_from_peer`
 //! in RustDesk's `src/client/io_loop.rs`, the login `handle_hash` and
@@ -15,7 +15,7 @@ use super::media::{self, Cursors};
 use super::video::Video;
 use crate::address::PeerAddress;
 use crate::host::Host;
-use crate::protocol::{FromCasement, State, ToCasement};
+use crate::protocol::{FromEveryScreen, State, ToEveryScreen};
 use base::message_proto::{
     login_response, message, misc, option_message::BoolOption, DisplayInfo, Hash, LoginRequest,
     Message, Misc, OptionMessage, PeerInfo,
@@ -38,7 +38,7 @@ const LOGIN_MSG_NO_PASSWORD_ACCESS: &str = "No Password Access";
 const RECEIVE_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub enum Event {
-    Casement(FromCasement),
+    EveryScreen(FromEveryScreen),
     Disconnect,
 }
 
@@ -90,7 +90,7 @@ pub async fn run(
                 None => s.end(&format!("{} closed the connection.", s.peer.id)),
             },
             ev = events.recv() => match ev {
-                Some(Event::Casement(msg)) => s.handle_casement(msg, &mut conn).await,
+                Some(Event::EveryScreen(msg)) => s.handle_everyscreen(msg, &mut conn).await,
                 Some(Event::Disconnect) | None => {
                     s.close(&mut conn).await;
                     return;
@@ -106,7 +106,7 @@ pub async fn run(
     }
 }
 
-/// What Casement sent while the connection was being made.
+/// What EveryScreen sent while the connection was being made.
 #[derive(Default)]
 struct Early {
     /// The latest clipboard text, for after login.
@@ -122,9 +122,11 @@ async fn wait_for_disconnect(events: &mut UnboundedReceiver<Event>, early: &mut 
     loop {
         match events.recv().await {
             Some(Event::Disconnect) | None => return,
-            Some(Event::Casement(FromCasement::Clipboard { text })) => early.clipboard = Some(text),
-            Some(Event::Casement(FromCasement::Mute { muted })) => early.muted = muted,
-            Some(Event::Casement(_)) => {}
+            Some(Event::EveryScreen(FromEveryScreen::Clipboard { text })) => {
+                early.clipboard = Some(text)
+            }
+            Some(Event::EveryScreen(FromEveryScreen::Mute { muted })) => early.muted = muted,
+            Some(Event::EveryScreen(_)) => {}
         }
     }
 }
@@ -143,11 +145,11 @@ struct Remote {
     video: Option<Video>,
     /// Started at login.
     audio: Option<Audio>,
-    /// Casement's mute state; the peer sends sound only while unmuted.
+    /// EveryScreen's mute state; the peer sends sound only while unmuted.
     muted: bool,
     /// The last clipboard text exchanged, to avoid echoing it back.
     last_clipboard: Option<String>,
-    /// Clipboard text from Casement before login.
+    /// Clipboard text from EveryScreen before login.
     pending_clipboard: Option<String>,
     refresh: Option<tokio::sync::mpsc::UnboundedSender<()>>,
 }
@@ -202,18 +204,18 @@ impl Remote {
                 Ok(c) => {
                     self.cursors.insert(cd.id, c.clone());
                     if !self.cursor_hidden {
-                        self.host.send(&ToCasement::Cursor(c));
+                        self.host.send(&ToEveryScreen::Cursor(c));
                     }
                 }
                 Err(e) => log::warn!("ignoring cursor {}: {e}", cd.id),
             },
             Some(message::Union::CursorId(id)) => {
                 if let Some(c) = self.cursors.get(id).filter(|_| !self.cursor_hidden) {
-                    self.host.send(&ToCasement::Cursor(c.clone()));
+                    self.host.send(&ToEveryScreen::Cursor(c.clone()));
                 }
             }
             Some(message::Union::CursorPosition(cp)) => {
-                self.host.send(&ToCasement::CursorPos {
+                self.host.send(&ToEveryScreen::CursorPos {
                     x: cp.x - self.display.x,
                     y: cp.y - self.display.y,
                     visible: true,
@@ -260,7 +262,7 @@ impl Remote {
     async fn login(&mut self, hash: Hash, conn: &mut Stream) {
         if self.password.is_empty() {
             // RustDesk would log in without one and let the peer's user
-            // accept by click; Casement asks for the password instead.
+            // accept by click; EveryScreen asks for the password instead.
             self.host.finish(State::AuthFailed, "A password is needed.");
         }
         let password = {
@@ -306,7 +308,7 @@ impl Remote {
         // The password has done its job; don't keep it around.
         self.password.clear();
         self.set_peer_info(pi);
-        self.host.send(&ToCasement::state(State::Connected, ""));
+        self.host.send(&ToEveryScreen::state(State::Connected, ""));
         let refresh = self.refresh.clone();
         self.video = Some(Video::start(self.host.clone(), move || {
             if let Some(r) = &refresh {
@@ -349,7 +351,8 @@ impl Remote {
         if d.cursor_embedded != self.cursor_hidden {
             self.cursor_hidden = d.cursor_embedded;
             if self.cursor_hidden {
-                self.host.send(&ToCasement::Cursor(media::hidden_cursor()));
+                self.host
+                    .send(&ToEveryScreen::Cursor(media::hidden_cursor()));
             }
         }
         self.display = d;
@@ -397,7 +400,7 @@ impl Remote {
         }
         log::debug!("clipboard from the peer: {} chars", text.chars().count());
         self.last_clipboard = Some(text.clone());
-        self.host.send(&ToCasement::Clipboard { text });
+        self.host.send(&ToEveryScreen::Clipboard { text });
     }
 
     async fn clipboard_to_peer(&mut self, text: String, conn: &mut Stream) {
@@ -413,10 +416,10 @@ impl Remote {
         send(conn, msg).await;
     }
 
-    async fn handle_casement(&mut self, msg: FromCasement, conn: &mut Stream) {
+    async fn handle_everyscreen(&mut self, msg: FromEveryScreen, conn: &mut Stream) {
         match msg {
-            FromCasement::Clipboard { text } => return self.clipboard_to_peer(text, conn).await,
-            FromCasement::Mute { muted } => return self.mute(muted, conn).await,
+            FromEveryScreen::Clipboard { text } => return self.clipboard_to_peer(text, conn).await,
+            FromEveryScreen::Mute { muted } => return self.mute(muted, conn).await,
             _ => {}
         }
         if self.info.is_none() {
@@ -425,21 +428,21 @@ impl Remote {
         let platform = self.platform();
         let (dx, dy) = (self.display.x, self.display.y);
         match msg {
-            FromCasement::Key { scancode, down } => {
+            FromEveryScreen::Key { scancode, down } => {
                 if let Some(e) = self.keyboard.key(platform, scancode, down) {
                     let mut out = Message::new();
                     out.set_key_event(e);
                     send(conn, out).await;
                 }
             }
-            FromCasement::Pointer { x, y, buttons } => {
+            FromEveryScreen::Pointer { x, y, buttons } => {
                 for e in self.mouse.pointer(x + dx, y + dy, buttons) {
                     let mut out = Message::new();
                     out.set_mouse_event(e);
                     send(conn, out).await;
                 }
             }
-            FromCasement::Wheel { delta } => {
+            FromEveryScreen::Wheel { delta } => {
                 let mut out = Message::new();
                 out.set_mouse_event(self.mouse.wheel(delta));
                 send(conn, out).await;
@@ -520,7 +523,7 @@ fn login_message(peer_id: &str, password: Vec<u8>, muted: bool) -> Message {
         password: password.into(),
         // This client has no RustDesk ID of its own.
         my_id: String::new(),
-        my_name: format!("{} (Casement)", hbb_common::whoami::username()),
+        my_name: format!("{} (EveryScreen)", hbb_common::whoami::username()),
         my_platform: hbb_common::whoami::platform().to_string(),
         option: MessageField::some(option),
         session_id: hbb_common::rand::random(),

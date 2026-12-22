@@ -12,7 +12,7 @@
 //!
 //! A render thread keeps a small device buffer filled from the jitter
 //! buffer, with silence while there's nothing to play. On Windows the device
-//! is a WASAPI stream in shared mode ([`wasapi`]), as in Casement's Moonlight
+//! is a WASAPI stream in shared mode ([`wasapi`]), as in EveryScreen's Moonlight
 //! plugin; elsewhere, where the plugin only runs for tests, a stand-in takes
 //! the sound at the real rate and plays nothing.
 

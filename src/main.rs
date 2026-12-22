@@ -1,6 +1,6 @@
-//! casement-rustdesk: RustDesk support for Casement.
+//! everyscreen-rustdesk: RustDesk support for EveryScreen.
 //!
-//! Casement starts this program once per tab and talks to it over stdin and
+//! EveryScreen starts this program once per tab and talks to it over stdin and
 //! stdout (see docs/plugin-protocol.md). Logs go to stderr.
 //!
 //! On Windows it is built for the GUI subsystem, so no console window
@@ -10,9 +10,9 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 fn main() {
-    casement_rustdesk::stdio::init_logging();
-    let out = casement_rustdesk::stdio::take_protocol_output();
-    let host = casement_rustdesk::host::Host::new(out);
-    let code = casement_rustdesk::run(host, std::io::stdin().lock());
+    everyscreen_rustdesk::stdio::init_logging();
+    let out = everyscreen_rustdesk::stdio::take_protocol_output();
+    let host = everyscreen_rustdesk::host::Host::new(out);
+    let code = everyscreen_rustdesk::run(host, std::io::stdin().lock());
     std::process::exit(code);
 }

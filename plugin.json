@@ -1,13 +1,13 @@
 {
-  "format": "casement-plugin",
+  "format": "everyscreen-plugin",
   "version": 1,
   "id": "rustdesk",
   "name": "RustDesk",
   "description": "RustDesk through a self-hosted ID and relay server",
   "icon": "icon.png",
-  "program": "casement-rustdesk.exe",
+  "program": "everyscreen-rustdesk.exe",
   "args": [],
-  "homepage": "https://github.com/Inkbraid-Casement/casement-plugin-rustdesk",
+  "homepage": "https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-rustdesk",
   "capabilities": ["password", "clipboard", "cursor", "audio"],
   "connections": [
     {

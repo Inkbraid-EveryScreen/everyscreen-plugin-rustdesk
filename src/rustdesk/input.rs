@@ -1,9 +1,9 @@
-//! Casement's keyboard and mouse input as RustDesk messages.
+//! EveryScreen's keyboard and mouse input as RustDesk messages.
 //!
 //! Keys use RustDesk's Map mode: the key's position, as the code the peer's
 //! platform uses, so the peer's own layout decides the character. This
 //! mirrors `_map_keyboard_mode` in RustDesk's `src/keyboard.rs` for a Windows
-//! client (Casement sends PC set-1 scancodes, which is what Windows reports),
+//! client (EveryScreen sends PC set-1 scancodes, which is what Windows reports),
 //! using the same rdev key tables. RustDesk is © Purslane Ltd. and
 //! contributors, AGPL-3.0.
 
@@ -47,10 +47,10 @@ const KVK_JIS_KANA: u32 = 0x68;
 const PAUSE_PREFIX: u32 = 0x21D;
 const PAUSE: u32 = 0x45;
 
-/// Turns Casement `key` messages into `KeyEvent`s.
+/// Turns EveryScreen `key` messages into `KeyEvent`s.
 #[derive(Default)]
 pub struct Keyboard {
-    /// Casement sends Pause as 0x21D followed by 0x45.
+    /// EveryScreen sends Pause as 0x21D followed by 0x45.
     pause_prefix: bool,
     pause_down: bool,
 }
@@ -75,7 +75,7 @@ impl Keyboard {
     }
 }
 
-/// Casement's scancode (0x100 for E0) as Windows writes it (0xE000 for E0).
+/// EveryScreen's scancode (0x100 for E0) as Windows writes it (0xE000 for E0).
 fn windows_scancode(scancode: u32) -> Option<u32> {
     match scancode >> 8 {
         0 => Some(scancode),
@@ -122,7 +122,7 @@ fn pause(platform: Platform, down: bool) -> Option<KeyEvent> {
     code_for(platform, Key::Pause).map(|c| map_event(c, down))
 }
 
-/// Turns Casement `pointer` and `wheel` messages into `MouseEvent`s.
+/// Turns EveryScreen `pointer` and `wheel` messages into `MouseEvent`s.
 #[derive(Default)]
 pub struct Mouse {
     buttons: u32,

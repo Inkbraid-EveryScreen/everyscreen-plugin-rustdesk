@@ -1,5 +1,5 @@
 //! Cursor shapes and clipboard text between RustDesk messages and the
-//! Casement protocol.
+//! EveryScreen protocol.
 //!
 //! Cursor decoding follows `decode_cursor_data` in RustDesk's
 //! `src/client/io_loop.rs`, clipboard encoding `src/clipboard.rs` (both at
@@ -14,8 +14,8 @@ use std::collections::HashMap;
 const MAX_CURSOR_SIZE: i32 = 512;
 const MAX_CACHED_CURSORS: usize = 256;
 
-/// Decodes a `CursorData` (zstd-compressed straight-alpha RGBA) into a
-/// Casement cursor.
+/// Decodes a `CursorData` (zstd-compressed straight-alpha RGBA) into an
+/// EveryScreen cursor.
 pub fn decode_cursor(cd: &CursorData) -> Result<Cursor, String> {
     if !(1..=MAX_CURSOR_SIZE).contains(&cd.width) || !(1..=MAX_CURSOR_SIZE).contains(&cd.height) {
         return Err(format!("invalid size {}x{}", cd.width, cd.height));

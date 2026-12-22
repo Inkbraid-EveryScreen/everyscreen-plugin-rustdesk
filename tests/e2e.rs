@@ -1,11 +1,11 @@
 //! End to end against a real RustDesk peer behind a real hbbs/hbbr, as
-//! started by `tools/e2e/up.sh`. Skipped unless `CASEMENT_E2E_ADDRESS` is
+//! started by `tools/e2e/up.sh`. Skipped unless `EVERYSCREEN_E2E_ADDRESS` is
 //! set. Checks on the peer's side go through `docker exec` into
-//! `CASEMENT_E2E_PEER_CONTAINER`; the sound checks read the plugin's log
+//! `EVERYSCREEN_E2E_PEER_CONTAINER`; the sound checks read the plugin's log
 //! (the peer plays a 440 Hz tone, at 0.5).
 
-use casement_rustdesk::protocol::{FromCasement, State, ToCasement};
-use casement_rustdesk::sim::Casement;
+use everyscreen_rustdesk::protocol::{FromEveryScreen, State, ToEveryScreen};
+use everyscreen_rustdesk::sim::EveryScreen;
 use std::path::Path;
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -19,11 +19,11 @@ struct Env {
 }
 
 fn env() -> Option<Env> {
-    let address = std::env::var("CASEMENT_E2E_ADDRESS").ok()?;
+    let address = std::env::var("EVERYSCREEN_E2E_ADDRESS").ok()?;
     Some(Env {
         address,
-        password: std::env::var("CASEMENT_E2E_PASSWORD").unwrap_or_default(),
-        container: std::env::var("CASEMENT_E2E_PEER_CONTAINER")
+        password: std::env::var("EVERYSCREEN_E2E_PASSWORD").unwrap_or_default(),
+        container: std::env::var("EVERYSCREEN_E2E_PEER_CONTAINER")
             .unwrap_or_else(|_| "e2e-peer".into()),
     })
 }
@@ -55,14 +55,15 @@ fn wait_on_peer(e: &Env, script: &str, want: &str) -> String {
     }
 }
 
-fn start(e: &Env, password: &str) -> Casement {
-    let mut c = Casement::spawn(Path::new(env!("CARGO_BIN_EXE_casement-rustdesk")), true).unwrap();
-    c.send(&FromCasement::Hello {
+fn start(e: &Env, password: &str) -> EveryScreen {
+    let mut c =
+        EveryScreen::spawn(Path::new(env!("CARGO_BIN_EXE_everyscreen-rustdesk")), true).unwrap();
+    c.send(&FromEveryScreen::Hello {
         protocol: 1,
         app: "e2e".into(),
     })
     .unwrap();
-    c.send(&FromCasement::Connect {
+    c.send(&FromEveryScreen::Connect {
         address: e.address.clone(),
         username: String::new(),
         password: password.into(),
@@ -72,26 +73,26 @@ fn start(e: &Env, password: &str) -> Casement {
     c
 }
 
-fn state(c: &Casement) -> (State, String) {
+fn state(c: &EveryScreen) -> (State, String) {
     c.expect(T, |m| match m {
-        ToCasement::State { state, text } => Some((*state, text.clone())),
+        ToEveryScreen::State { state, text } => Some((*state, text.clone())),
         _ => None,
     })
     .expect("a state")
 }
 
-fn key(c: &mut Casement, scancode: u32) {
+fn key(c: &mut EveryScreen, scancode: u32) {
     for down in [true, false] {
-        c.send(&FromCasement::Key { scancode, down }).unwrap();
+        c.send(&FromEveryScreen::Key { scancode, down }).unwrap();
     }
 }
 
 /// How many lines of the plugin's log contain `text`.
-fn logged(c: &Casement, text: &str) -> usize {
+fn logged(c: &EveryScreen, text: &str) -> usize {
     c.stderr().iter().filter(|l| l.contains(text)).count()
 }
 
-fn wait_logged(c: &Casement, text: &str, times: usize) {
+fn wait_logged(c: &EveryScreen, text: &str, times: usize) {
     let end = Instant::now() + T;
     while logged(c, text) < times {
         assert!(Instant::now() < end, "{text:?} wasn't logged {times} times");
@@ -101,7 +102,7 @@ fn wait_logged(c: &Casement, text: &str, times: usize) {
 
 /// The numbers in the first log line containing `text`, in order, from the
 /// plugin's message on (`sound: …`).
-fn numbers(c: &Casement, text: &str) -> Vec<f64> {
+fn numbers(c: &EveryScreen, text: &str) -> Vec<f64> {
     let line = c
         .stderr()
         .into_iter()
@@ -121,7 +122,7 @@ struct SoundTotals {
     peak: f64,
 }
 
-fn sound_totals(c: &Casement) -> SoundTotals {
+fn sound_totals(c: &EveryScreen) -> SoundTotals {
     let n = numbers(c, "packets decoded");
     SoundTotals {
         decoded: n[0],
@@ -137,7 +138,7 @@ const PEER_FORMAT: &str = "sound: Opus, 48000 Hz, 2 channels";
 #[test]
 fn rustdesk_peer() {
     let Some(e) = env() else {
-        eprintln!("CASEMENT_E2E_ADDRESS isn't set; see tools/e2e/up.sh");
+        eprintln!("EVERYSCREEN_E2E_ADDRESS isn't set; see tools/e2e/up.sh");
         return;
     };
     session(&e);
@@ -149,8 +150,8 @@ fn rustdesk_peer() {
 fn session(e: &Env) {
     let mut c = start(e, &e.password);
     // Clipboard text sent while connecting reaches the peer after login.
-    let early = format!("early from casement {}", std::process::id());
-    c.send(&FromCasement::Clipboard {
+    let early = format!("early from everyscreen {}", std::process::id());
+    c.send(&FromEveryScreen::Clipboard {
         text: early.clone(),
     })
     .unwrap();
@@ -161,7 +162,7 @@ fn session(e: &Env) {
     // The picture: a surface for the peer's screen and a first full frame.
     let (w, h) = c
         .expect(T, |m| match m {
-            ToCasement::SurfaceRequest { width, height } => Some((*width, *height)),
+            ToEveryScreen::SurfaceRequest { width, height } => Some((*width, *height)),
             _ => None,
         })
         .unwrap();
@@ -170,7 +171,7 @@ fn session(e: &Env) {
     c.send(&msg).unwrap();
     let rects = c
         .expect(T, |m| match m {
-            ToCasement::Frame { surface: 1, rects } => Some(rects.clone()),
+            ToEveryScreen::Frame { surface: 1, rects } => Some(rects.clone()),
             _ => None,
         })
         .unwrap();
@@ -184,10 +185,10 @@ fn session(e: &Env) {
         lit > (w * h / 4) as usize,
         "expected the white xterm, {lit} light pixels"
     );
-    c.send(&FromCasement::FrameAck { surface: 1 }).unwrap();
+    c.send(&FromEveryScreen::FrameAck { surface: 1 }).unwrap();
 
     // The pointer lands where it was sent.
-    c.send(&FromCasement::Pointer {
+    c.send(&FromEveryScreen::Pointer {
         x: 321,
         y: 123,
         buttons: 0,
@@ -198,7 +199,7 @@ fn session(e: &Env) {
 
     // A click focuses the terminal; typed keys run a command there.
     for buttons in [1, 0] {
-        c.send(&FromCasement::Pointer {
+        c.send(&FromEveryScreen::Pointer {
             x: 600,
             y: 400,
             buttons,
@@ -231,7 +232,7 @@ fn session(e: &Env) {
             .expect("docker exec");
         assert!(status.success());
         got = c.expect(Duration::from_secs(8), |m| match m {
-            ToCasement::Clipboard { text } if *text == theirs => Some(text.clone()),
+            ToEveryScreen::Clipboard { text } if *text == theirs => Some(text.clone()),
             _ => None,
         });
         if got.is_some() {
@@ -244,13 +245,13 @@ fn session(e: &Env) {
     }
     assert!(got.is_some(), "the peer's clipboard never arrived");
 
-    let ours = format!("from casement {}", std::process::id());
-    c.send(&FromCasement::Clipboard { text: ours.clone() })
+    let ours = format!("from everyscreen {}", std::process::id());
+    c.send(&FromEveryScreen::Clipboard { text: ours.clone() })
         .unwrap();
     let got = wait_on_peer(e, "timeout 2 xclip -o -selection clipboard", &ours);
     assert_eq!(got, ours);
     // Frames keep coming as the picture changes (the typed command did).
-    c.send(&FromCasement::FrameAck { surface: 1 }).unwrap();
+    c.send(&FromEveryScreen::FrameAck { surface: 1 }).unwrap();
 
     // Sound: the peer's tone arrives and plays. The peer sends about two
     // seconds at a time (PulseAudio's default buffering), so this waits for
@@ -262,10 +263,10 @@ fn session(e: &Env) {
     std::thread::sleep(Duration::from_secs(5));
     // Muting stops it at the peer: at most what was already on its way
     // arrives, not the 600 packets of six seconds.
-    c.send(&FromCasement::Mute { muted: true }).unwrap();
+    c.send(&FromEveryScreen::Mute { muted: true }).unwrap();
     wait_logged(&c, "sound: muted", 1);
     std::thread::sleep(Duration::from_secs(6));
-    c.send(&FromCasement::Mute { muted: false }).unwrap();
+    c.send(&FromEveryScreen::Mute { muted: false }).unwrap();
     wait_logged(&c, "sound: unmuted", 1);
     let left_out = numbers(&c, "sound: unmuted")[0];
     assert!(left_out < 300.0, "{left_out} packets arrived while muted");
@@ -274,7 +275,7 @@ fn session(e: &Env) {
     wait_logged(&c, "sound: playing", 2);
     std::thread::sleep(Duration::from_secs(1));
 
-    c.send(&FromCasement::Disconnect).unwrap();
+    c.send(&FromEveryScreen::Disconnect).unwrap();
     c.close_stdin();
     assert_eq!(
         c.wait(Duration::from_secs(2)).and_then(|s| s.code()),
@@ -292,10 +293,10 @@ fn session(e: &Env) {
 /// Muted before the login: the peer is asked for no sound at all.
 fn muted_from_the_start(e: &Env) {
     let mut c = start(e, &e.password);
-    c.send(&FromCasement::Mute { muted: true }).unwrap();
+    c.send(&FromEveryScreen::Mute { muted: true }).unwrap();
     assert_eq!(state(&c).0, State::Connected);
     std::thread::sleep(Duration::from_secs(3));
-    c.send(&FromCasement::Disconnect).unwrap();
+    c.send(&FromEveryScreen::Disconnect).unwrap();
     c.close_stdin();
     assert_eq!(c.wait(T).and_then(|s| s.code()), Some(0));
     assert_eq!(logged(&c, PEER_FORMAT), 0);

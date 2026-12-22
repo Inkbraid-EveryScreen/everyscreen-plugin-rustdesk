@@ -17,7 +17,7 @@ mod video;
 
 use crate::address::PeerAddress;
 use crate::host::Host;
-use crate::protocol::FromCasement;
+use crate::protocol::FromEveryScreen;
 use crate::session::Session;
 use client::Event;
 use hbb_common::tokio;
@@ -35,7 +35,7 @@ pub const RUSTDESK_VERSION: &str = "1.5.1";
 /// RustDesk's crates keep settings in a config folder named after the app.
 /// Point it at our own name so a RustDesk installed on the same computer is
 /// neither read nor changed.
-const CONFIG_APP_NAME: &str = "casement-rustdesk";
+const CONFIG_APP_NAME: &str = "everyscreen-rustdesk";
 
 pub struct RustDeskSession {
     events: tokio::sync::mpsc::UnboundedSender<Event>,
@@ -74,13 +74,13 @@ pub fn start(host: Arc<Host>, peer: PeerAddress, password: String) -> Box<dyn Se
 }
 
 impl Session for RustDeskSession {
-    fn input(&mut self, msg: &FromCasement) {
-        let _ = self.events.send(Event::Casement(msg.clone()));
+    fn input(&mut self, msg: &FromEveryScreen) {
+        let _ = self.events.send(Event::EveryScreen(msg.clone()));
     }
 
     fn disconnect(&mut self) {
         if self.events.send(Event::Disconnect).is_ok() {
-            // Casement ends the process two seconds after `disconnect`.
+            // EveryScreen ends the process two seconds after `disconnect`.
             let _ = self.finished.recv_timeout(Duration::from_millis(1500));
         }
     }

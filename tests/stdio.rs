@@ -1,28 +1,28 @@
-//! Plays Casement's side of the protocol against the real executable.
+//! Plays EveryScreen's side of the protocol against the real executable.
 
-use casement_rustdesk::protocol::{Cursor, FromCasement, State, ToCasement};
-use casement_rustdesk::sim::{Casement, HostSurface};
-use casement_rustdesk::test_pattern::{background, box_start};
+use everyscreen_rustdesk::protocol::{Cursor, FromEveryScreen, State, ToEveryScreen};
+use everyscreen_rustdesk::sim::{EveryScreen, HostSurface};
+use everyscreen_rustdesk::test_pattern::{background, box_start};
 use std::path::Path;
 use std::time::Duration;
 
 const T: Duration = Duration::from_secs(5);
 
-fn start() -> Casement {
-    Casement::spawn(Path::new(env!("CARGO_BIN_EXE_casement-rustdesk")), true).unwrap()
+fn start() -> EveryScreen {
+    EveryScreen::spawn(Path::new(env!("CARGO_BIN_EXE_everyscreen-rustdesk")), true).unwrap()
 }
 
-fn hello(c: &mut Casement) {
-    c.send(&FromCasement::Hello {
+fn hello(c: &mut EveryScreen) {
+    c.send(&FromEveryScreen::Hello {
         protocol: 1,
-        app: "Casement test".into(),
+        app: "EveryScreen test".into(),
     })
     .unwrap();
-    assert_eq!(c.recv(T), Some(ToCasement::hello()));
+    assert_eq!(c.recv(T), Some(ToEveryScreen::hello()));
 }
 
-fn connect(c: &mut Casement, address: &str, password: &str) {
-    c.send(&FromCasement::Connect {
+fn connect(c: &mut EveryScreen, address: &str, password: &str) {
+    c.send(&FromEveryScreen::Connect {
         address: address.into(),
         username: String::new(),
         password: password.into(),
@@ -31,25 +31,25 @@ fn connect(c: &mut Casement, address: &str, password: &str) {
     .unwrap();
 }
 
-fn state(c: &Casement) -> (State, String) {
+fn state(c: &EveryScreen) -> (State, String) {
     c.expect(T, |m| match m {
-        ToCasement::State { state, text } => Some((*state, text.clone())),
+        ToEveryScreen::State { state, text } => Some((*state, text.clone())),
         _ => None,
     })
     .expect("a state message")
 }
 
-fn surface_request(c: &Casement) -> (u32, u32) {
+fn surface_request(c: &EveryScreen) -> (u32, u32) {
     c.expect(T, |m| match m {
-        ToCasement::SurfaceRequest { width, height } => Some((*width, *height)),
+        ToEveryScreen::SurfaceRequest { width, height } => Some((*width, *height)),
         _ => None,
     })
     .expect("a surface_request")
 }
 
-fn frame(c: &Casement, timeout: Duration) -> Option<(u32, Vec<[u32; 4]>)> {
+fn frame(c: &EveryScreen, timeout: Duration) -> Option<(u32, Vec<[u32; 4]>)> {
     c.expect(timeout, |m| match m {
-        ToCasement::Frame { surface, rects } => Some((*surface, rects.clone())),
+        ToEveryScreen::Frame { surface, rects } => Some((*surface, rects.clone())),
         _ => None,
     })
 }
@@ -67,14 +67,14 @@ fn test_pattern_end_to_end() {
     assert_eq!(state(&c).0, State::Connected);
     let cursor = c
         .expect(T, |m| match m {
-            ToCasement::Cursor(cur) => Some(cur.clone()),
+            ToEveryScreen::Cursor(cur) => Some(cur.clone()),
             _ => None,
         })
         .unwrap();
     assert_eq!((cursor.width, cursor.height), (Some(15), Some(15)));
     assert_eq!(surface_request(&c), (320, 240));
 
-    // A padded stride, as Casement may use.
+    // A padded stride, as EveryScreen may use.
     let (s1, msg) = c.create_surface(1, 320, 240, 64).unwrap();
     let stride = 320 * 4 + 64;
     c.send(&msg).unwrap();
@@ -98,7 +98,7 @@ fn test_pattern_end_to_end() {
     // One frame in flight: nothing more until frame_ack.
     assert_eq!(frame(&c, Duration::from_millis(300)), None);
     for _ in 0..5 {
-        c.send(&FromCasement::FrameAck { surface: 1 }).unwrap();
+        c.send(&FromEveryScreen::FrameAck { surface: 1 }).unwrap();
         let (id, rects) = frame(&c, T).expect("frame after ack");
         assert_eq!(id, 1);
         assert!(!rects.is_empty());
@@ -110,7 +110,7 @@ fn test_pattern_end_to_end() {
         }
     }
     // A stale ack for another surface doesn't release the current one.
-    c.send(&FromCasement::FrameAck { surface: 99 }).unwrap();
+    c.send(&FromEveryScreen::FrameAck { surface: 99 }).unwrap();
     assert_eq!(frame(&c, Duration::from_millis(300)), None);
 
     // A new surface replaces the old one and gets a full frame.
@@ -119,10 +119,10 @@ fn test_pattern_end_to_end() {
     let (id, rects) = frame(&c, T).expect("frame on the new surface");
     assert_eq!((id, rects.len()), (2, 0));
     assert_eq!(pixel(&s2, 320 * 4, 0, 0), background(0, 0, 320, 240));
-    c.send(&FromCasement::FrameAck { surface: 2 }).unwrap();
+    c.send(&FromEveryScreen::FrameAck { surface: 2 }).unwrap();
 
     // Input is echoed: pointer as cursor_pos, clipboard once, F1 cursor.
-    c.send(&FromCasement::Pointer {
+    c.send(&FromEveryScreen::Pointer {
         x: 10,
         y: 20,
         buttons: 1,
@@ -130,47 +130,47 @@ fn test_pattern_end_to_end() {
     .unwrap();
     let pos = c
         .expect(T, |m| match m {
-            ToCasement::CursorPos { x, y, visible } => Some((*x, *y, *visible)),
+            ToEveryScreen::CursorPos { x, y, visible } => Some((*x, *y, *visible)),
             _ => None,
         })
         .unwrap();
     assert_eq!(pos, (10, 20, true));
-    c.send(&FromCasement::Key {
+    c.send(&FromEveryScreen::Key {
         scancode: 0x1E,
         down: true,
     })
     .unwrap();
-    c.send(&FromCasement::Key {
+    c.send(&FromEveryScreen::Key {
         scancode: 0x11D,
         down: false,
     })
     .unwrap();
-    c.send(&FromCasement::Wheel { delta: -1 }).unwrap();
-    c.send(&FromCasement::Clipboard {
+    c.send(&FromEveryScreen::Wheel { delta: -1 }).unwrap();
+    c.send(&FromEveryScreen::Clipboard {
         text: "hello".into(),
     })
     .unwrap();
     let echoed = c
         .expect(T, |m| match m {
-            ToCasement::Clipboard { text } => Some(text.clone()),
+            ToEveryScreen::Clipboard { text } => Some(text.clone()),
             _ => None,
         })
         .unwrap();
     assert_eq!(echoed, "echo: hello");
-    c.send(&FromCasement::Key {
+    c.send(&FromEveryScreen::Key {
         scancode: 0x3B,
         down: true,
     })
     .unwrap();
     let cursor = c
         .expect(T, |m| match m {
-            ToCasement::Cursor(cur) => Some(cur.clone()),
+            ToEveryScreen::Cursor(cur) => Some(cur.clone()),
             _ => None,
         })
         .unwrap();
     assert_eq!(cursor, Cursor::default_arrow());
 
-    c.send(&FromCasement::Disconnect).unwrap();
+    c.send(&FromEveryScreen::Disconnect).unwrap();
     c.close_stdin();
     let status = c.wait(Duration::from_secs(2)).expect("exits within 2 s");
     assert_eq!(status.code(), Some(0));
@@ -251,13 +251,13 @@ fn resizing_asks_for_a_new_surface() {
     let (_s1, msg) = c.create_surface(1, 200, 100, 0).unwrap();
     c.send(&msg).unwrap();
     assert!(frame(&c, T).is_some());
-    c.send(&FromCasement::FrameAck { surface: 1 }).unwrap();
+    c.send(&FromEveryScreen::FrameAck { surface: 1 }).unwrap();
     assert_eq!(surface_request(&c), (150, 75));
     let (s2, msg) = c.create_surface(2, 150, 75, 0).unwrap();
     c.send(&msg).unwrap();
     let (id, rects) = c
         .expect(T, |m| match m {
-            ToCasement::Frame { surface: 2, rects } => Some((2, rects.clone())),
+            ToEveryScreen::Frame { surface: 2, rects } => Some((2, rects.clone())),
             _ => None,
         })
         .unwrap();
@@ -272,14 +272,14 @@ fn version_and_unknown_messages() {
     c.send_raw(b"not json").unwrap();
     c.send_raw(br#"{"type": "from_the_future", "x": [1, 2]}"#)
         .unwrap();
-    // A newer Casement gets our highest version back.
-    c.send(&FromCasement::Hello {
+    // A newer EveryScreen gets our highest version back.
+    c.send(&FromEveryScreen::Hello {
         protocol: 2,
-        app: "Casement 9".into(),
+        app: "EveryScreen 9".into(),
     })
     .unwrap();
     match c.recv(T) {
-        Some(ToCasement::Hello { protocol, .. }) => assert_eq!(protocol, 1),
+        Some(ToEveryScreen::Hello { protocol, .. }) => assert_eq!(protocol, 1),
         other => panic!("{other:?}"),
     }
     // Closing stdin ends the plugin.

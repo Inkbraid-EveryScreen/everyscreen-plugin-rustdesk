@@ -1,9 +1,9 @@
-//! Casement's side of the protocol, for tests and `examples/casement-sim.rs`:
+//! EveryScreen's side of the protocol, for tests and `examples/everyscreen-sim.rs`:
 //! starts the plugin, exchanges messages with it and provides surfaces the
-//! way Casement does (a duplicated file mapping on Windows, a shared file in
-//! `CASEMENT_SURFACE_DIR` elsewhere).
+//! way EveryScreen does (a duplicated file mapping on Windows, a shared file in
+//! `EVERYSCREEN_SURFACE_DIR` elsewhere).
 
-use crate::protocol::{read_message, write_message, FromCasement, ToCasement};
+use crate::protocol::{read_message, write_message, FromEveryScreen, ToEveryScreen};
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
@@ -11,10 +11,10 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-pub struct Casement {
+pub struct EveryScreen {
     child: Child,
     stdin: Option<ChildStdin>,
-    messages: Receiver<ToCasement>,
+    messages: Receiver<ToEveryScreen>,
     stderr: Arc<Mutex<Vec<String>>>,
     #[cfg_attr(windows, allow(dead_code))]
     dir: PathBuf,
@@ -22,12 +22,12 @@ pub struct Casement {
     next_handle: u64,
 }
 
-impl Casement {
+impl EveryScreen {
     /// Starts `program` with piped stdio. With `echo_stderr` the plugin's log
     /// is also copied to this process's stderr.
     pub fn spawn(program: &Path, echo_stderr: bool) -> io::Result<Self> {
         let dir = std::env::temp_dir().join(format!(
-            "casement-sim-{}-{}",
+            "everyscreen-sim-{}-{}",
             std::process::id(),
             COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         ));
@@ -44,7 +44,7 @@ impl Casement {
 
         let (tx, messages) = mpsc::channel();
         std::thread::spawn(move || loop {
-            match read_message::<_, ToCasement>(&mut stdout) {
+            match read_message::<_, ToEveryScreen>(&mut stdout) {
                 Ok(Some(m)) => {
                     if tx.send(m).is_err() {
                         return;
@@ -68,7 +68,7 @@ impl Casement {
                 lines.lock().unwrap().push(line);
             }
         });
-        Ok(Casement {
+        Ok(EveryScreen {
             child,
             stdin,
             messages,
@@ -78,7 +78,7 @@ impl Casement {
         })
     }
 
-    pub fn send(&mut self, msg: &FromCasement) -> io::Result<()> {
+    pub fn send(&mut self, msg: &FromEveryScreen) -> io::Result<()> {
         let stdin = self
             .stdin
             .as_mut()
@@ -101,7 +101,7 @@ impl Casement {
 
     /// The next message, or `None` after `timeout` or when the plugin's
     /// stdout closed.
-    pub fn recv(&self, timeout: Duration) -> Option<ToCasement> {
+    pub fn recv(&self, timeout: Duration) -> Option<ToEveryScreen> {
         self.messages.recv_timeout(timeout).ok()
     }
 
@@ -109,7 +109,7 @@ impl Casement {
     pub fn expect<T>(
         &self,
         timeout: Duration,
-        mut pick: impl FnMut(&ToCasement) -> Option<T>,
+        mut pick: impl FnMut(&ToEveryScreen) -> Option<T>,
     ) -> Option<T> {
         let end = Instant::now() + timeout;
         loop {
@@ -146,13 +146,13 @@ impl Casement {
         width: u32,
         height: u32,
         pad: u32,
-    ) -> io::Result<(HostSurface, FromCasement)> {
+    ) -> io::Result<(HostSurface, FromEveryScreen)> {
         let stride = width * 4 + pad;
         let size = stride as u64 * height as u64;
         let (surface, handle) = HostSurface::create(self, size as usize)?;
         Ok((
             surface,
-            FromCasement::Surface {
+            FromEveryScreen::Surface {
                 id,
                 handle,
                 width,
@@ -166,7 +166,7 @@ impl Casement {
 
 static COUNTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-impl Drop for Casement {
+impl Drop for EveryScreen {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -174,13 +174,13 @@ impl Drop for Casement {
     }
 }
 
-/// Casement's view of a surface.
+/// EveryScreen's view of a surface.
 pub struct HostSurface {
     imp: imp::Mapping,
 }
 
 impl HostSurface {
-    fn create(c: &mut Casement, size: usize) -> io::Result<(Self, u64)> {
+    fn create(c: &mut EveryScreen, size: usize) -> io::Result<(Self, u64)> {
         let (imp, handle) = imp::Mapping::create(c, size)?;
         Ok((HostSurface { imp }, handle))
     }
@@ -192,7 +192,7 @@ impl HostSurface {
 
 #[cfg(windows)]
 mod imp {
-    use super::Casement;
+    use super::EveryScreen;
     use std::io;
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::Foundation::{
@@ -211,7 +211,7 @@ mod imp {
     }
 
     impl Mapping {
-        pub fn create(c: &mut Casement, len: usize) -> io::Result<(Self, u64)> {
+        pub fn create(c: &mut EveryScreen, len: usize) -> io::Result<(Self, u64)> {
             // SAFETY: standard Win32 calls on handles this function owns.
             unsafe {
                 let handle = CreateFileMappingW(
@@ -268,7 +268,7 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use super::Casement;
+    use super::EveryScreen;
     use std::io;
 
     pub struct Mapping {
@@ -276,7 +276,7 @@ mod imp {
     }
 
     impl Mapping {
-        pub fn create(c: &mut Casement, len: usize) -> io::Result<(Self, u64)> {
+        pub fn create(c: &mut EveryScreen, len: usize) -> io::Result<(Self, u64)> {
             let handle = c.next_handle;
             c.next_handle += 4;
             let path = c.dir.join(format!("surface-{handle}"));

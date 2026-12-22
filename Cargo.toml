@@ -1,18 +1,18 @@
 [package]
-name = "casement-rustdesk"
-version = "0.2.1"
+name = "everyscreen-rustdesk"
+version = "0.3.0"
 edition = "2021"
 license = "AGPL-3.0-only"
-description = "RustDesk support for Casement: a Casement protocol plugin for self-hosted RustDesk servers"
-repository = "https://github.com/Inkbraid-Casement/casement-plugin-rustdesk"
+description = "RustDesk support for EveryScreen: an EveryScreen protocol plugin for self-hosted RustDesk servers"
+repository = "https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-rustdesk"
 publish = false
 
 [lib]
-name = "casement_rustdesk"
+name = "everyscreen_rustdesk"
 path = "src/lib.rs"
 
 [[bin]]
-name = "casement-rustdesk"
+name = "everyscreen-rustdesk"
 path = "src/main.rs"
 
 [dependencies]

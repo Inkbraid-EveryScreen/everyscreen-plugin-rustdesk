@@ -19,10 +19,10 @@ docker run -d --name e2e-hbbr --network e2e-rustdesk -v "$data:/root" \
   -p 127.0.0.1:21117:21117 rustdesk/rustdesk-server:latest hbbr >/dev/null
 for _ in $(seq 100); do [ -s "$data/id_ed25519.pub" ] && break; sleep 0.2; done
 KEY="$(cat "$data/id_ed25519.pub")"
-docker build -q -t casement-e2e-peer peer >/dev/null
+docker build -q -t everyscreen-e2e-peer peer >/dev/null
 docker run -d --name e2e-peer --network e2e-rustdesk \
   -e RD_SERVER=e2e-hbbs -e RD_RELAY=e2e-hbbr -e RD_KEY="$KEY" -e RD_PASSWORD="$PASSWORD" \
-  casement-e2e-peer >/dev/null
+  everyscreen-e2e-peer >/dev/null
 ID=""
 for _ in $(seq 150); do
   ID="$(docker logs e2e-peer 2>/dev/null | sed -n 's/^ID \([0-9]\+\)$/\1/p' | tail -1)"
@@ -33,8 +33,8 @@ done
 # Give the peer a moment to register with hbbs.
 for _ in $(seq 50); do docker logs e2e-hbbs 2>&1 | grep -q "update_pk $ID" && break; sleep 0.2; done
 cat > env <<EOT
-export CASEMENT_E2E_ADDRESS='rustdesk://$ID?server=127.0.0.1&key=$KEY&relay=127.0.0.1'
-export CASEMENT_E2E_PASSWORD='$PASSWORD'
-export CASEMENT_E2E_PEER_CONTAINER=e2e-peer
+export EVERYSCREEN_E2E_ADDRESS='rustdesk://$ID?server=127.0.0.1&key=$KEY&relay=127.0.0.1'
+export EVERYSCREEN_E2E_PASSWORD='$PASSWORD'
+export EVERYSCREEN_E2E_PEER_CONTAINER=e2e-peer
 EOT
 cat env

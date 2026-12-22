@@ -1,5 +1,5 @@
 //! `rustdesk://test`: a synthetic session that draws a moving test pattern and
-//! logs input, so Casement's side can be tested without any RustDesk server.
+//! logs input, so EveryScreen's side can be tested without any RustDesk server.
 //!
 //! The picture is eight colour bars over a grey ramp, a bouncing box (two
 //! dirty rectangles per frame) and a cross at the last pointer position. The
@@ -9,7 +9,7 @@
 
 use crate::address::TestOptions;
 use crate::host::Host;
-use crate::protocol::{Cursor, FromCasement, State, ToCasement};
+use crate::protocol::{Cursor, FromEveryScreen, State, ToEveryScreen};
 use crate::session::Session;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::Arc;
@@ -84,8 +84,8 @@ pub fn start(host: Arc<Host>, opts: TestOptions, password: &str) -> Box<dyn Sess
         opts.height,
         opts.fps
     );
-    host.send(&ToCasement::state(State::Connected, ""));
-    host.send(&ToCasement::Cursor(cross_cursor()));
+    host.send(&ToEveryScreen::state(State::Connected, ""));
+    host.send(&ToEveryScreen::Cursor(cross_cursor()));
     let (tx, rx) = mpsc::channel();
     let h = host.clone();
     let thread = std::thread::Builder::new()
@@ -102,9 +102,9 @@ pub fn start(host: Arc<Host>, opts: TestOptions, password: &str) -> Box<dyn Sess
 }
 
 impl Session for TestSession {
-    fn input(&mut self, msg: &FromCasement) {
+    fn input(&mut self, msg: &FromEveryScreen) {
         match msg {
-            FromCasement::Key { scancode, down } => {
+            FromEveryScreen::Key { scancode, down } => {
                 log::info!("key scancode={scancode:#x} down={down}");
                 if *scancode == F1 && *down {
                     self.custom_cursor = !self.custom_cursor;
@@ -113,21 +113,21 @@ impl Session for TestSession {
                     } else {
                         Cursor::default_arrow()
                     };
-                    self.host.send(&ToCasement::Cursor(c));
+                    self.host.send(&ToEveryScreen::Cursor(c));
                 }
             }
-            FromCasement::Pointer { x, y, buttons } => {
+            FromEveryScreen::Pointer { x, y, buttons } => {
                 log::info!("pointer x={x} y={y} buttons={buttons}");
                 let _ = self.tx.send(Event::Pointer(*x, *y));
-                self.host.send(&ToCasement::CursorPos {
+                self.host.send(&ToEveryScreen::CursorPos {
                     x: *x,
                     y: *y,
                     visible: true,
                 });
             }
-            FromCasement::Wheel { delta } => log::info!("wheel delta={delta}"),
-            FromCasement::Mute { muted } => log::info!("mute muted={muted}"),
-            FromCasement::Clipboard { text } => {
+            FromEveryScreen::Wheel { delta } => log::info!("wheel delta={delta}"),
+            FromEveryScreen::Mute { muted } => log::info!("mute muted={muted}"),
+            FromEveryScreen::Clipboard { text } => {
                 log::info!(
                     "clipboard {} chars: {:?}",
                     text.chars().count(),
@@ -135,7 +135,7 @@ impl Session for TestSession {
                 );
                 if !text.starts_with(ECHO) && *text != self.last_echo {
                     self.last_echo = text.clone();
-                    self.host.send(&ToCasement::Clipboard {
+                    self.host.send(&ToEveryScreen::Clipboard {
                         text: format!("{ECHO}{text}"),
                     });
                 }

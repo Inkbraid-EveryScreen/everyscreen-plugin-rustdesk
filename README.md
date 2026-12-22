@@ -1,16 +1,16 @@
-# RustDesk support for Casement
+# RustDesk support for EveryScreen
 
-`casement-rustdesk.exe` is a Casement protocol
-plugin: it lets Casement open `rustdesk://` addresses in a tab, showing RustDesk
-peers that are reachable through **your own, self-hosted RustDesk server**
-(`hbbs` ID/rendezvous server and `hbbr` relay, the open-source
+`everyscreen-rustdesk.exe` is an EveryScreen protocol plugin: it lets
+EveryScreen open `rustdesk://` addresses in a tab, showing RustDesk peers that
+are reachable through **your own, self-hosted RustDesk server** (`hbbs`
+ID/rendezvous server and `hbbr` relay, the open-source
 [rustdesk-server](https://github.com/rustdesk/rustdesk-server)).
 
 This is an independent project. It is not made or endorsed by the RustDesk
 project; "RustDesk" names the protocol and software it works with.
 
 It never uses the public rustdesk.com servers, has no account login and no
-address book. Casement keeps the connection list and saved passwords; the
+address book. EveryScreen keeps the connection list and saved passwords; the
 plugin only connects, shows the picture, plays the sound and passes input
 and clipboard text.
 
@@ -19,7 +19,7 @@ and clipboard text.
 | | |
 |---|---|
 | Plugin protocol v1 (framing, start, states, surfaces, frame flow control, input, cursor, clipboard) | done |
-| `rustdesk://test` test pattern for testing Casement's side | done |
+| `rustdesk://test` test pattern for testing EveryScreen's side | done |
 | RustDesk peers via a self-hosted hbbs/hbbr: relayed connection, server-key verification, password login | done |
 | Video: VP9, VP8, AV1 | done |
 | Keyboard (Map mode), mouse buttons and wheel, cursor shape and position, text clipboard both ways | done |
@@ -32,21 +32,21 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## Installing
 
 Download the zip for the latest release from this repository's
-[Releases](https://github.com/Inkbraid-Casement/casement-plugin-rustdesk/releases) and
-unpack it so that you get
+[Releases](https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-rustdesk/releases)
+and unpack it so that you get
 
 ```
-%LOCALAPPDATA%\Casement\plugins\
+%LOCALAPPDATA%\EveryScreen\plugins\
     rustdesk\
         plugin.json
         icon.png
-        casement-rustdesk.exe
+        everyscreen-rustdesk.exe
         licenses\
 ```
 
-then restart Casement. Each release also carries the matching source code:
+then restart EveryScreen. Each release also carries the matching source code:
 the tag and GitHub's source archives, and
-`casement-rustdesk-<version>-third-party-sources.tar.gz` with what those
+`everyscreen-rustdesk-<version>-third-party-sources.tar.gz` with what those
 leave out.
 
 ## Addresses
@@ -72,7 +72,7 @@ Example:
 rustdesk://123456789?server=rd.example.com&key=OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=
 ```
 
-The password comes from Casement (saved, or typed when the plugin reports
+The password comes from EveryScreen (saved, or typed when the plugin reports
 that one is needed). The plugin doesn't store it. The peer needs a password
 (RustDesk's permanent password, or its current one-time password); accepting
 a session by click on the remote computer without one isn't supported.
@@ -91,7 +91,7 @@ a session by click on the remote computer without one isn't supported.
    with the older version 0 for older peers), then the plugin logs in with the
    password and the picture starts.
 
-What Casement sees as `state`:
+What EveryScreen sees as `state`:
 
 | | |
 |---|---|
@@ -102,7 +102,7 @@ What Casement sees as `state`:
 
 ### Sound
 
-The plugin asks the peer for its sound unless Casement has muted the tab
+The plugin asks the peer for its sound unless EveryScreen has muted the tab
 (capability `audio`). The peer sends Opus packets, which the plugin decodes
 with libopus and plays on Windows' default output device through WASAPI in
 shared mode, following the default when you change it. Muting stops the
@@ -123,14 +123,14 @@ plays).
 ### Test pattern
 
 `rustdesk://test` connects to nothing: it draws a moving test pattern and logs
-all input to stderr (Casement's log), so Casement's side of the protocol can be
-checked without a RustDesk server. Options:
+all input to stderr (EveryScreen's log), so EveryScreen's side of the protocol
+can be checked without a RustDesk server. Options:
 
 | Option | Effect |
 |---|---|
 | `width=1280&height=720` | picture size |
 | `fps=30` | frame rate |
-| `password=…` | report `auth_failed` unless Casement sends this password |
+| `password=…` | report `auth_failed` unless EveryScreen sends this password |
 | `fail=…` | report `failed` with this text |
 | `close_after=5` | report `closed` after 5 seconds |
 | `resize_every=3` | switch between two picture sizes every 3 seconds |
@@ -182,7 +182,7 @@ libraries:
 
 ```
 vcpkg install --triplet x64-windows-static --x-install-root=%VCPKG_ROOT%\installed
-cargo build --release          # target\release\casement-rustdesk.exe
+cargo build --release          # target\release\everyscreen-rustdesk.exe
 ```
 
 `vcpkg.json` and `vcpkg-ports/` build libvpx, aom, libyuv and libopus the
@@ -208,7 +208,7 @@ lacks.)
 
 ## Testing
 
-- `cargo test` runs unit tests and `tests/stdio.rs`, which plays Casement's
+- `cargo test` runs unit tests and `tests/stdio.rs`, which plays EveryScreen's
   side over stdin/stdout against the built program (with real file mappings
   on Windows).
 - `tests/e2e.rs` tests against a real RustDesk peer: `tools/e2e/up.sh` starts
@@ -232,31 +232,32 @@ lacks.)
   `x86_64-pc-windows-gnu` Rust target, MinGW-w64, Wine and PulseAudio; CI
   runs it too.
 
-### Trying it without Casement
+### Trying it without EveryScreen
 
-`examples/casement-sim.rs` plays Casement's side: it answers surface requests,
-acknowledges frames, prints the messages and saves the last picture as a PPM.
+`examples/everyscreen-sim.rs` plays EveryScreen's side: it answers surface
+requests, acknowledges frames, prints the messages and saves the last picture
+as a PPM.
 
 ```
-cargo build && cargo run --example casement-sim -- "rustdesk://test" --seconds 3 --out .
-cargo run --example casement-sim -- "rustdesk://<id>?server=…&key=…" --password … \
+cargo build && cargo run --example everyscreen-sim -- "rustdesk://test" --seconds 3 --out .
+cargo run --example everyscreen-sim -- "rustdesk://<id>?server=…&key=…" --password … \
     --click 600,400 --type 0x23,0x17,0x1C --clipboard "hello"
 ```
 
 Off Windows there are no file-mapping handles to pass, so the simulator and
 the tests put each surface in a plain file `surface-<handle>` in the folder
-named by `CASEMENT_SURFACE_DIR`, and the plugin maps that instead.
+named by `EVERYSCREEN_SURFACE_DIR`, and the plugin maps that instead.
 
 ### Logging and troubleshooting
 
-The plugin logs to stderr, which Casement copies into its log.
-`CASEMENT_RUSTDESK_LOG` takes an [env_logger](https://docs.rs/env_logger)
+The plugin logs to stderr, which EveryScreen copies into its log.
+`EVERYSCREEN_RUSTDESK_LOG` takes an [env_logger](https://docs.rs/env_logger)
 filter, e.g. `debug`. Nothing but protocol messages is ever written to stdout:
 at start the plugin keeps the stdout handle for itself and points the
 process's standard output at stderr.
 
 RustDesk's crates keep settings in a folder named after the program; the
-plugin names it `casement-rustdesk`, so a RustDesk installed on the same
+plugin names it `everyscreen-rustdesk`, so a RustDesk installed on the same
 computer is neither read nor changed, and the plugin writes no settings of
 its own.
 
@@ -295,17 +296,17 @@ Public License 2.0; their source is
 https://github.com/rustdesk-org/rust-webm at commit
 `d2c4d3ac133c7b0e4c0f656da710b48391981e64`, as `Cargo.lock` records.
 
-Casement itself is a separate program that talks to this plugin only through
+EveryScreen itself is a separate program that talks to this plugin only through
 the documented protocol in [docs/plugin-protocol.md](docs/plugin-protocol.md);
 the plugin's licence does not extend to it. That document is a copy from
-[Inkbraid-Casement/casement-plugin-protocol](https://github.com/Inkbraid-Casement/casement-plugin-protocol),
+[Inkbraid-EveryScreen/everyscreen-plugin-protocol](https://github.com/Inkbraid-EveryScreen/everyscreen-plugin-protocol),
 licensed CC BY 4.0. The icon is the project's own artwork
 (`tools/make-icon.py`).
 
 If you run a modified version for others over a network, the AGPL requires
 you to offer them its source. Every release of this plugin is published
 together with its complete source: the release tag and its source archive,
-and `casement-rustdesk-<version>-third-party-sources.tar.gz`, which holds
+and `everyscreen-rustdesk-<version>-third-party-sources.tar.gz`, which holds
 what the program is built from that comes from elsewhere. That is the
 sources of the libraries vcpkg builds into it, with the vcpkg ports and
 triplet that built them, and the crates `Cargo.lock` takes from git

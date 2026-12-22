@@ -60,13 +60,13 @@ jobs:
         run: ci/package.sh target/release "$(cygpath -m "$VCPKG_ROOT")/installed/x64-windows-static" dist
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path dist/rustdesk -DestinationPath "casement-rustdesk-${{ github.ref_name }}-windows-x64.zip"
+        run: Compress-Archive -Path dist/rustdesk -DestinationPath "everyscreen-rustdesk-${{ github.ref_name }}-windows-x64.zip"
       - name: Third-party sources
         shell: bash
         run: |
           root=$(cygpath -m "$VCPKG_ROOT")
           libs="$root/installed/x64-windows-static"
-          name="casement-rustdesk-$GITHUB_REF_NAME-third-party-sources"
+          name="everyscreen-rustdesk-$GITHUB_REF_NAME-third-party-sources"
           mkdir -p "$name/vcpkg/ports" "$name/vcpkg/triplets" "$name/crates"
           # Each library vcpkg built records in its SBOM where its source
           # came from (git+https://HOST/PATH@REF) and the vcpkg port tree
@@ -120,7 +120,7 @@ jobs:
             cp -r "$vendor/$crate" "$name/crates/"
           done
           {
-            echo "The sources casement-rustdesk.exe $GITHUB_REF_NAME is built from that its"
+            echo "The sources everyscreen-rustdesk.exe $GITHUB_REF_NAME is built from that its"
             echo "repository's source archive doesn't hold."
             echo
             echo "vcpkg/: the libraries vcpkg built into the exe, as vcpkg $VCPKG_COMMIT_ID"
@@ -138,6 +138,6 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            casement-rustdesk-${{ github.ref_name }}-windows-x64.zip
-            casement-rustdesk-${{ github.ref_name }}-third-party-sources.tar.gz
+            everyscreen-rustdesk-${{ github.ref_name }}-windows-x64.zip
+            everyscreen-rustdesk-${{ github.ref_name }}-third-party-sources.tar.gz
           generate_release_notes: true

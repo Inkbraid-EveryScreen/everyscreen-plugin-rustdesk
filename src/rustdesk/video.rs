@@ -83,7 +83,7 @@ fn decode_loop(
     refresh: impl Fn(),
 ) {
     let mut decoder: Option<Decoder> = None;
-    // ARGB in libyuv's naming is B, G, R, A in memory: Casement's BGRX.
+    // ARGB in libyuv's naming is B, G, R, A in memory: EveryScreen's BGRX.
     let mut rgb = ImageRgb::new(ImageFormat::ARGB, 1);
     let mut texture = ImageTexture::default();
     let mut failures = 0;

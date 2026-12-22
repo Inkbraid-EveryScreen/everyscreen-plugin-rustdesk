@@ -1,4 +1,4 @@
-//! RustDesk support for Casement: a Casement protocol plugin (protocol v1)
+//! RustDesk support for EveryScreen: an EveryScreen protocol plugin (protocol v1)
 //! that shows RustDesk peers behind a self-hosted ID/relay server.
 
 pub mod address;
@@ -15,48 +15,48 @@ pub mod test_pattern;
 
 use address::Address;
 use host::Host;
-use protocol::{read_frame, FromCasement, State, ToCasement, PROTOCOL_VERSION};
+use protocol::{read_frame, FromEveryScreen, State, ToEveryScreen, PROTOCOL_VERSION};
 use std::io::Read;
 use std::sync::Arc;
 
 /// Reads the next message, skipping undecodable ones. `None` when the stream
 /// ends or breaks.
-fn next_message(input: &mut impl Read) -> Option<FromCasement> {
+fn next_message(input: &mut impl Read) -> Option<FromEveryScreen> {
     loop {
         match read_frame(input) {
             Ok(None) => return None,
-            Ok(Some(body)) => match serde_json::from_slice::<FromCasement>(&body) {
+            Ok(Some(body)) => match serde_json::from_slice::<FromEveryScreen>(&body) {
                 Ok(msg) => return Some(msg),
                 Err(e) => log::warn!("ignoring a message I can't read: {e}"),
             },
             Err(e) => {
-                log::error!("can't read from Casement: {e}");
+                log::error!("can't read from EveryScreen: {e}");
                 return None;
             }
         }
     }
 }
 
-/// Runs the plugin over `input` (Casement's messages) until the tab ends.
+/// Runs the plugin over `input` (EveryScreen's messages) until the tab ends.
 /// Returns the exit code.
 pub fn run(host: Arc<Host>, mut input: impl Read) -> i32 {
     // Start: hello, then connect.
     let connect = loop {
         match next_message(&mut input) {
             None => return 0,
-            Some(FromCasement::Hello { protocol, app }) => {
+            Some(FromEveryScreen::Hello { protocol, app }) => {
                 log::info!(
-                    "{app} offers protocol {protocol}; casement-rustdesk {} speaks {PROTOCOL_VERSION}",
+                    "{app} offers protocol {protocol}; everyscreen-rustdesk {} speaks {PROTOCOL_VERSION}",
                     env!("CARGO_PKG_VERSION")
                 );
-                host.send(&ToCasement::hello());
+                host.send(&ToEveryScreen::hello());
             }
-            Some(c @ FromCasement::Connect { .. }) => break c,
-            Some(FromCasement::Disconnect) => return 0,
+            Some(c @ FromEveryScreen::Connect { .. }) => break c,
+            Some(FromEveryScreen::Disconnect) => return 0,
             Some(other) => log::debug!("before connect, ignoring {other:?}"),
         }
     };
-    let FromCasement::Connect {
+    let FromEveryScreen::Connect {
         address, password, ..
     } = connect
     else {
@@ -79,15 +79,17 @@ pub fn run(host: Arc<Host>, mut input: impl Read) -> i32 {
 
     loop {
         match next_message(&mut input) {
-            None | Some(FromCasement::Disconnect) => {
+            None | Some(FromEveryScreen::Disconnect) => {
                 session.disconnect();
                 return 0;
             }
-            Some(m @ (FromCasement::Surface { .. } | FromCasement::FrameAck { .. })) => {
+            Some(m @ (FromEveryScreen::Surface { .. } | FromEveryScreen::FrameAck { .. })) => {
                 host.display().handle(&m)
             }
             Some(
-                FromCasement::Hello { .. } | FromCasement::Connect { .. } | FromCasement::Unknown,
+                FromEveryScreen::Hello { .. }
+                | FromEveryScreen::Connect { .. }
+                | FromEveryScreen::Unknown,
             ) => {}
             Some(m) => session.input(&m),
         }
