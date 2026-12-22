@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-22)
 
 - Casement is now Inkbraid EveryScreen, and everything named after it is
   renamed: the repository (`everyscreen-plugin-rustdesk`), the
